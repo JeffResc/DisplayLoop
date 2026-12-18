@@ -3,7 +3,8 @@
   "extends": [
     "config:recommended",
     ":semanticCommits",
-    ":semanticCommitTypeAll(fix)"
+    ":semanticCommitTypeAll(fix)",
+    "github>JeffResc/nix-common//config/automerge.json5"
   ],
   "packageRules": [
     {
