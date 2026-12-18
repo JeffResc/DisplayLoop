@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.4](https://github.com/JeffResc/DisplayLoop/compare/v1.0.3...v1.0.4) (2026-12-18)
+
+
+### Miscellaneous
+
+* **renovate:** automerge non-major updates once CI passes ([49e3b3d](https://github.com/JeffResc/DisplayLoop/commit/49e3b3df5e2393063f331e6f7dc0483b98f6ac5e))
+* **renovate:** automerge non-major updates once CI passes ([2720cf9](https://github.com/JeffResc/DisplayLoop/commit/2720cf9ca4da7a6cb267907fca07b4cf2347a48b))
+
 ## [1.0.3](https://github.com/JeffResc/DisplayLoop/compare/v1.0.2...v1.0.3) (2026-11-13)
 
 
