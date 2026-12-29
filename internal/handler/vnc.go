@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"sync"
@@ -41,18 +42,22 @@ func (a *App) HandleVNCProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	port, err := a.VNC.EnsureRunning(*screen)
-	if err != nil {
-		http.Error(w, "failed to start VNC: "+err.Error(), http.StatusInternalServerError)
-		return
-	}
-
 	wsConn, err := vncUpgrader.Upgrade(w, r, nil)
 	if err != nil {
 		// Upgrade writes its own error response on failure.
 		return
 	}
 	defer wsConn.Close()
+
+	// Only after Upgrade has checked the origin, so that a rejected request
+	// cannot start x11vnc.
+	port, err := a.VNC.EnsureRunning(*screen)
+	if err != nil {
+		log.Printf("vnc: screen %d: %v", id, err)
+		_ = wsConn.WriteMessage(websocket.CloseMessage,
+			websocket.FormatCloseMessage(1011, "failed to start VNC"))
+		return
+	}
 
 	// Give x11vnc a moment to start listening if it was just spawned.
 	addr := itoa(port)

@@ -15,6 +15,8 @@ type ServerConfig struct {
 	Port        int    `toml:"port"`
 	UploadsDir  string `toml:"uploads_dir"`
 	VncBasePort int    `toml:"vnc_base_port"`
+	// AllowedHosts are the public hostnames of a proxy in front of the server.
+	AllowedHosts []string `toml:"allowed_hosts"`
 }
 
 type RetentionConfig struct {

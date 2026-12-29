@@ -142,7 +142,11 @@ func startX11VNC(screen db.Screen, port int) (*vncProc, error) {
 	cmd := exec.CommandContext(ctx, "x11vnc",
 		"-display", ":0",
 		"-nopw",
-		"-listen", "127.0.0.1",
+		// -listen 127.0.0.1 would leave IPv6 open: x11vnc and its library each
+		// open an IPv6 port on all interfaces. -localhost restricts the
+		// library's port and -no6 turns off x11vnc's own.
+		"-localhost",
+		"-no6",
 		"-rfbport", fmt.Sprintf("%d", port),
 		"-clip", clip,
 		"-viewonly", // or viewers would move the pointer and click on the TVs

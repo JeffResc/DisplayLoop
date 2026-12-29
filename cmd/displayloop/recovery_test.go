@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/gorilla/websocket"
 
 	"github.com/JeffResc/DisplayLoop/internal/fakex"
 )
@@ -170,10 +174,11 @@ func TestDeleteStopsVNC(t *testing.T) {
 	t.Parallel()
 	k := newKiosk(t)
 	k.start()
-	// Not a WebSocket request, so it fails, but only after starting x11vnc.
-	if _, err := k.do("GET", "/screens/1/vnc/ws", "", nil); err != nil {
+	conn, err := k.dialVNC(fmt.Sprintf("http://127.0.0.1:%d", k.port))
+	if err != nil {
 		t.Fatal(err)
 	}
+	defer conn.Close()
 	fakex.Eventually(t, settleTimeout, func() error {
 		if len(k.x.Procs("x11vnc")) == 0 {
 			return errors.New("x11vnc did not start")
@@ -187,6 +192,101 @@ func TestDeleteStopsVNC(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// dialVNC opens the VNC WebSocket of screen 1 as a page of the given origin.
+func (k *kiosk) dialVNC(origin string) (*websocket.Conn, error) {
+	conn, resp, err := websocket.DefaultDialer.DialContext(k.Context(),
+		fmt.Sprintf("ws://127.0.0.1:%d/screens/1/vnc/ws", k.port), http.Header{"Origin": {origin}})
+	if resp != nil {
+		resp.Body.Close()
+	}
+	return conn, err
+}
+
+func TestRejectedOriginDoesNotStartVNC(t *testing.T) {
+	t.Parallel()
+	k := newKiosk(t)
+	k.start()
+	if conn, err := k.dialVNC("http://evil.example"); err == nil {
+		conn.Close()
+		t.Fatal("cross-origin WebSocket was accepted")
+	}
+	time.Sleep(time.Second)
+	if procs := k.x.Procs("x11vnc"); len(procs) > 0 {
+		t.Errorf("x11vnc started: %+v", procs)
+	}
+}
+
+func TestVNCListensOnLoopbackOnly(t *testing.T) {
+	t.Parallel()
+	k := newKiosk(t)
+	k.start()
+	conn, err := k.dialVNC(fmt.Sprintf("http://127.0.0.1:%d", k.port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fakex.Eventually(t, settleTimeout, func() error {
+		procs := k.x.Procs("x11vnc")
+		if len(procs) != 1 {
+			return fmt.Errorf("%d x11vnc processes", len(procs))
+		}
+		for _, arg := range []string{"-localhost", "-no6", "-viewonly"} {
+			if !slices.Contains(procs[0].Args, arg) {
+				t.Errorf("x11vnc runs without %s: %v", arg, procs[0].Args)
+			}
+		}
+		return nil
+	})
+}
+
+func TestRejectsUnknownHost(t *testing.T) {
+	t.Parallel()
+	k := newKiosk(t)
+	k.start()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/api/status", k.port), http.NoBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Host = "evil.example:8080"
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Errorf("got %s", resp.Status)
+	}
+}
+
+func TestOffHoursRejectsNonImages(t *testing.T) {
+	t.Parallel()
+	k := newKiosk(t)
+	k.start()
+	for name, want := range map[string]int{
+		"a.m3u": http.StatusBadRequest,
+		"a.mp4": http.StatusBadRequest,
+		"a":     http.StatusBadRequest,
+		"a.png": http.StatusSeeOther,
+	} {
+		var body strings.Builder
+		form := multipart.NewWriter(&body)
+		if err := form.WriteField("off_hours_mode", "image"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := form.CreateFormFile("off_hours_image", name); err != nil {
+			t.Fatal(err)
+		}
+		form.Close()
+		resp, err := k.do(http.MethodPost, "/screens/1/offhours", form.FormDataContentType(), strings.NewReader(body.String()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != want {
+			t.Errorf("%s: got %s, want %d", name, resp.Status, want)
+		}
+	}
 }
 
 func TestUploadToDisabledScreen(t *testing.T) {

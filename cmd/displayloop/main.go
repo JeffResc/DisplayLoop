@@ -107,6 +107,7 @@ func main() {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(handler.AllowHosts(cfg.Server.AllowedHosts))
 	// Reject cross-origin state-changing requests (CSRF) using
 	// Sec-Fetch-Site, falling back to Origin vs Host.
 	r.Use(http.NewCrossOriginProtection().Handler)

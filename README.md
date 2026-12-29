@@ -45,6 +45,8 @@ Create a `config.toml` file (or use the provided default):
 [server]
 port = 8080
 uploads_dir = "./uploads"
+# Public hostnames of a proxy or tunnel in front of DisplayLoop
+# allowed_hosts = ["signs.example.com"]
 
 [retention]
 # Delete audit log entries older than this many days
@@ -52,6 +54,12 @@ audit_days = 365
 # Delete non-current media files older than this many days
 scrub_days = 30
 ```
+
+### Remote access
+
+DisplayLoop has no login. It listens on `127.0.0.1` only, so remote access needs a proxy or tunnel that authenticates users on every path, such as Cloudflare Tunnel with Cloudflare Access.
+
+Add the public hostname of the proxy to `allowed_hosts`. DisplayLoop rejects requests for any hostname other than `localhost`, `127.0.0.1`, `[::1]` and those in the list. This stops DNS rebinding attacks.
 
 ## Usage
 

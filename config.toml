@@ -1,6 +1,8 @@
 [server]
 port = 8080
 uploads_dir = "./uploads"
+# Public hostnames of a proxy or tunnel in front of DisplayLoop
+# allowed_hosts = ["signs.example.com"]
 
 [retention]
 # Delete audit log entries older than this many days
