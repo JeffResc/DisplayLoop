@@ -355,7 +355,7 @@ func (k *kiosk) upload(s *screen, filename string) {
 	if err != nil {
 		k.Fatal(err)
 	}
-	fmt.Fprint(part, "\x00\x00\x00\x18ftypisom") // checked for videos only
+	fmt.Fprint(part, "\x00\x00\x00\x10ftypisom\x00\x00\x02\x00") // checked for videos only
 	form.Close()
 	k.submit(s.url("/upload"), form.FormDataContentType(), &body)
 	s.empty = false
