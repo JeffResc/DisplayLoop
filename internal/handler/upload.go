@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -61,6 +62,21 @@ func (a *App) HandleUpload(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.respondError(w, http.StatusBadRequest, err.Error())
 		return
+	}
+
+	if mediaType == "video" {
+		// VLC detects playlists by content, and would open the URLs and files
+		// that a playlist named .mp4 lists.
+		head := make([]byte, 16)
+		n, err := file.ReadAt(head, 0)
+		if err != nil && !errors.Is(err, io.EOF) {
+			a.respondError(w, http.StatusInternalServerError, "failed to read file")
+			return
+		}
+		if !hasVideoSignature(head[:n]) {
+			a.respondError(w, http.StatusBadRequest, "file content is not a supported video format")
+			return
+		}
 	}
 
 	// Build destination path.
@@ -154,6 +170,30 @@ func saveOffHoursImage(uploadsDir string, screenID int, originalName string, src
 		return "", fmt.Errorf("write: %w", err)
 	}
 	return destPath, nil
+}
+
+// asfHeader is the GUID that starts every ASF (WMV) file.
+var asfHeader = []byte("\x30\x26\xb2\x75\x8e\x66\xcf\x11\xa6\xd9\x00\xaa\x00\x62\xce\x6c")
+
+// hasVideoSignature reports whether head, the first 16 bytes of a file, starts
+// a container of one of the video types that detectMediaType accepts. The
+// container does not have to match the extension, because VLC ignores that too.
+func hasVideoSignature(head []byte) bool {
+	switch {
+	case bytes.HasPrefix(head, []byte("\x1a\x45\xdf\xa3")), // mkv, webm
+		bytes.HasPrefix(head, []byte("FLV\x01")),
+		bytes.HasPrefix(head, asfHeader):
+		return true
+	case len(head) < 12:
+		return false
+	case bytes.HasPrefix(head, []byte("RIFF")):
+		return string(head[8:12]) == "AVI "
+	}
+	switch string(head[4:8]) {
+	case "ftyp", "moov", "mdat", "wide", "free", "skip", "pnot": // mp4, m4v, mov
+		return true
+	}
+	return false
 }
 
 func detectMediaType(filename string) (string, error) {

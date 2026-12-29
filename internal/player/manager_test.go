@@ -118,6 +118,23 @@ func TestCrashLoopRecovers(t *testing.T) {
 	waitPlayers(t, x, "a.png")
 }
 
+func TestHealthCheckKeepsOffHoursOutOfVLC(t *testing.T) {
+	m, x := newManager(t)
+	s := testScreen(1)
+	s.OffHoursMode, s.OffHoursImagePath = "image", "old.m3u"
+	if err := m.PlayOffHours(s); err != nil {
+		t.Fatal(err)
+	}
+	waitPlayers(t, x, "old.m3u")
+	x.KillAll()
+	waitExit(t, m, 1)
+	m.healthCheck()
+	waitPlayers(t, x, "old.m3u")
+	if n := len(x.Procs("vlc")); n != 0 {
+		t.Errorf("%d VLC processes", n)
+	}
+}
+
 func TestHealthCheckLeavesStoppedScreensAlone(t *testing.T) {
 	m, x := newManager(t)
 	for id := 1; id <= 3; id++ {
