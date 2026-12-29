@@ -115,6 +115,11 @@ func UpdateScreenEnabled(ctx context.Context, db *sql.DB, id int, enabled bool) 
 	return err
 }
 
+func UpdateScreenSize(ctx context.Context, db *sql.DB, id, width, height int) error {
+	_, err := db.ExecContext(ctx, `UPDATE screens SET width=?, height=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, width, height, id)
+	return err
+}
+
 func UpdateScreenHours(ctx context.Context, db *sql.DB, id int, hours string) error {
 	_, err := db.ExecContext(ctx, `UPDATE screens SET operating_hours=?, updated_at=CURRENT_TIMESTAMP WHERE id=?`, hours, id)
 	return err

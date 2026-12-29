@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 
+	"github.com/JeffResc/DisplayLoop/internal/monitor"
 	"github.com/JeffResc/DisplayLoop/internal/player"
 	"github.com/JeffResc/DisplayLoop/internal/scheduler"
 	"github.com/JeffResc/DisplayLoop/internal/vnc"
@@ -17,6 +18,7 @@ type App struct {
 	DB            *sql.DB
 	Players       *player.Manager
 	Scheduler     *scheduler.Scheduler
+	Monitor       *monitor.Monitor
 	VNC           *vnc.Manager
 	UploadsDir    string
 	TemplateFS    fs.FS

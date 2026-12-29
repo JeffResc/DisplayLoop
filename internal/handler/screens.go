@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -263,10 +262,11 @@ func (a *App) HandleScreenSetResolution(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	if err := display.SetMode(ctx, screen.DisplayName, modeName, rate); err != nil {
+	if err := a.Monitor.SetMode(ctx, *screen, modeName, rate); err != nil {
 		a.respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	a.VNC.Stop(id) // clipped to the old size; the next viewer starts it again
 
 	_ = db.InsertAuditLog(ctx, a.DB, id, "screen_configured", nil, nil,
 		fmt.Sprintf("resolution=%s@%.2fHz", modeName, rate))
@@ -276,12 +276,13 @@ func (a *App) HandleScreenSetResolution(w http.ResponseWriter, r *http.Request) 
 func (a *App) HandleScreenDelete(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := screenIDFromURL(r)
-	a.Players.Stop(id)
 	_ = db.InsertAuditLog(ctx, a.DB, id, "screen_removed", nil, nil, "")
 	if err := db.DeleteScreen(ctx, a.DB, id); err != nil {
 		a.respondError(w, http.StatusInternalServerError, "failed to delete screen")
 		return
 	}
+	a.Scheduler.StopScreen(id)
+	a.VNC.Stop(id)
 	a.redirect(w, r, "/")
 }
 
@@ -332,14 +333,8 @@ func (a *App) HandleRollback(w http.ResponseWriter, r *http.Request) {
 	}
 	_ = db.InsertAuditLog(ctx, a.DB, screenID, "rollback", target.PrevMediaID, prevID, fmt.Sprintf("from audit #%d", auditID))
 
-	// Directly restart VLC with the rolled-back content so it takes effect
-	// immediately, regardless of whether VLC is already running something else.
-	screen, err := db.GetScreen(ctx, a.DB, screenID)
-	if err == nil {
-		filePath := filepath.Join(a.UploadsDir, itoa(screenID), "content", prevMedia.Filename)
-		isImage := prevMedia.MediaType == "image"
-		_ = a.Players.Play(*screen, filePath, isImage)
-	}
+	// Show the rolled-back content immediately.
+	a.Scheduler.Evaluate(ctx)
 
 	a.redirect(w, r, "/screens/"+itoa(screenID))
 }

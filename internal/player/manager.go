@@ -6,10 +6,12 @@ import (
 	"log"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/JeffResc/DisplayLoop/internal/childproc"
 	"github.com/JeffResc/DisplayLoop/internal/db"
 )
 
@@ -67,6 +69,8 @@ type Manager struct {
 	mu           sync.RWMutex
 	entries      map[int]*screenEntry
 	disconnected map[int]bool
+	offsets      []int // distinct x offsets of all displays, ascending
+	closed       bool  // set by StopAll; no player may start afterwards
 
 	// blackPNGPath is the path to the bundled black.png extracted to a temp file.
 	blackPNGPath string
@@ -106,19 +110,42 @@ func (m *Manager) IsDisconnected(screenID int) bool {
 	return m.disconnected[screenID]
 }
 
-// Play starts (or restarts) VLC for the given screen with the specified file.
-// isImage should be true for image files.
+// SetOffsets records the x offsets of all displays, which number them for VLC.
+func (m *Manager) SetOffsets(offsets []int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	slices.Sort(offsets)
+	m.offsets = slices.Compact(offsets)
+}
+
+// upToDateLocked reports whether a screen needs no new player: it already shows
+// the file with the same geometry, or it must not have a player at all.
+func (m *Manager) upToDateLocked(screen db.Screen, filePath string, offHours bool) bool {
+	if m.closed || m.disconnected[screen.ID] {
+		return true
+	}
+	e, ok := m.entries[screen.ID]
+	return ok && e.filePath == filePath && e.isOffHours == offHours &&
+		e.screen.X == screen.X && e.screen.Y == screen.Y &&
+		e.screen.Width == screen.Width && e.screen.Height == screen.Height
+}
+
+// Play makes the given screen show the specified file, unless it already does
+// or its display is disconnected. isImage should be true for image files.
 func (m *Manager) Play(screen db.Screen, filePath string, isImage bool) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.upToDateLocked(screen, filePath, false) {
+		return nil
+	}
 	m.stopLocked(screen.ID)
 
 	var cmd *exec.Cmd
 	var done chan struct{}
 	if !m.dryRun {
 		var err error
-		cmd, done, err = startVLC(screen, filePath, isImage)
+		cmd, done, err = m.startVLC(screen, filePath, isImage)
 		if err != nil {
 			return fmt.Errorf("start vlc for screen %d: %w", screen.ID, err)
 		}
@@ -135,11 +162,22 @@ func (m *Manager) Play(screen db.Screen, filePath string, isImage bool) error {
 	return nil
 }
 
-// PlayOffHours switches a screen to its off-hours content (black, image, or none).
+// PlayOffHours makes a screen show its off-hours content (black, image, or
+// none), unless it already does or its display is disconnected.
 func (m *Manager) PlayOffHours(screen db.Screen) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	filePath := m.blackPNGPath
+	switch {
+	case screen.OffHoursMode == "none":
+		filePath = ""
+	case screen.OffHoursMode == "image" && screen.OffHoursImagePath != "":
+		filePath = screen.OffHoursImagePath
+	}
+	if m.upToDateLocked(screen, filePath, true) {
+		return nil
+	}
 	m.stopLocked(screen.ID)
 
 	if screen.OffHoursMode == "none" {
@@ -154,18 +192,11 @@ func (m *Manager) PlayOffHours(screen db.Screen) error {
 		return nil
 	}
 
-	var filePath string
-	if screen.OffHoursMode == "image" && screen.OffHoursImagePath != "" {
-		filePath = screen.OffHoursImagePath
-	} else {
-		filePath = m.blackPNGPath
-	}
-
 	var cmd *exec.Cmd
 	var done chan struct{}
 	if !m.dryRun {
 		var err error
-		cmd, done, err = startVLC(screen, filePath, true)
+		cmd, done, err = m.startVLC(screen, filePath, true)
 		if err != nil {
 			return fmt.Errorf("start vlc off-hours for screen %d: %w", screen.ID, err)
 		}
@@ -190,10 +221,12 @@ func (m *Manager) Stop(screenID int) {
 	m.stopLocked(screenID)
 }
 
-// StopAll kills all VLC processes.
+// StopAll kills all VLC processes for good. Called on app shutdown, when
+// requests that are still running must not start new ones.
 func (m *Manager) StopAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.closed = true
 	for id := range m.entries {
 		m.stopLocked(id)
 	}
@@ -250,26 +283,6 @@ func (m *Manager) GetAllStatuses() []ScreenStatus {
 	return statuses
 }
 
-// IsOffHours reports whether the screen is currently in off-hours mode.
-func (m *Manager) IsOffHours(screenID int) bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	e, ok := m.entries[screenID]
-	return ok && e.isOffHours
-}
-
-// IsRunning reports whether VLC is running for the screen (any mode).
-// Returns false for disconnected screens even if an entry somehow exists.
-func (m *Manager) IsRunning(screenID int) bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	if m.disconnected[screenID] {
-		return false
-	}
-	_, ok := m.entries[screenID]
-	return ok
-}
-
 // StartHealthCheck runs a background goroutine that restarts crashed VLC processes.
 func (m *Manager) StartHealthCheck(ctx context.Context) {
 	go func() {
@@ -302,12 +315,10 @@ func (m *Manager) healthCheck() {
 		case <-e.done:
 			// VLC exited unexpectedly; restart it.
 			log.Printf("VLC for screen %d exited unexpectedly, restarting", screenID)
-			cmd, done, err := startVLC(e.screen, e.filePath, isImageFile(e.filePath))
+			cmd, done, err := m.startVLC(e.screen, e.filePath, isImageFile(e.filePath))
 			if err != nil {
 				log.Printf("restart VLC screen %d: %v", screenID, err)
-				e.status = StatusError
-				e.cmd = nil
-				e.done = nil
+				e.status = StatusError // retried by the next check
 				continue
 			}
 			e.cmd = cmd
@@ -326,13 +337,14 @@ func (m *Manager) healthCheck() {
 
 // startVLC starts a VLC subprocess and returns the cmd and a done channel that
 // is closed when the process exits (i.e. when cmd.Wait() returns).
-func startVLC(screen db.Screen, filePath string, isImage bool) (*exec.Cmd, chan struct{}, error) {
+func (m *Manager) startVLC(screen db.Screen, filePath string, isImage bool) (*exec.Cmd, chan struct{}, error) {
 	var cmd *exec.Cmd
 	if isImage {
 		cmd = buildFehCommand(screen, filePath)
 	} else {
-		cmd = buildVLCCommand(screen, filePath)
+		cmd = buildVLCCommand(m.screenNumberLocked(screen), filePath)
 	}
+	cmd.SysProcAttr = childproc.DieWithParent()
 	if err := cmd.Start(); err != nil {
 		return nil, nil, err
 	}
@@ -344,11 +356,7 @@ func startVLC(screen db.Screen, filePath string, isImage bool) (*exec.Cmd, chan 
 	return cmd, done, nil
 }
 
-func buildVLCCommand(screen db.Screen, filePath string) *exec.Cmd {
-	screenNum := 0
-	if screen.Width > 0 {
-		screenNum = screen.X / screen.Width
-	}
+func buildVLCCommand(screenNum int, filePath string) *exec.Cmd {
 	args := []string{
 		"--intf", "qt",
 		"--no-qt-privacy-ask",
@@ -366,6 +374,16 @@ func buildVLCCommand(screen db.Screen, filePath string) *exec.Cmd {
 		filePath,
 	}
 	return exec.CommandContext(vlcBackground, "vlc", args...)
+}
+
+// screenNumberLocked returns the position of a screen's display, counted from
+// the left.
+func (m *Manager) screenNumberLocked(screen db.Screen) int {
+	if m.offsets == nil { // xrandr has not worked yet, so assume equal widths
+		return screen.X / max(screen.Width, 1)
+	}
+	n, _ := slices.BinarySearch(m.offsets, screen.X)
+	return n
 }
 
 func buildFehCommand(screen db.Screen, filePath string) *exec.Cmd {
