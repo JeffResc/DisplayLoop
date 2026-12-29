@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -294,22 +296,54 @@ func TestUploadRejectsPlaylistNamedAsVideo(t *testing.T) {
 	k := newKiosk(t)
 	k.start()
 	k.settle()
-	var body strings.Builder
-	form := multipart.NewWriter(&body)
-	part, err := form.CreateFormFile("media", "a.mp4")
-	if err != nil {
-		t.Fatal(err)
-	}
-	fmt.Fprint(part, "#EXTM3U\nhttp://127.0.0.1/\n")
-	form.Close()
-	resp, err := k.do(http.MethodPost, k.screens[0].url("/upload"), form.FormDataContentType(), strings.NewReader(body.String()))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp.StatusCode != http.StatusBadRequest {
-		t.Errorf("got %s", resp.Status)
+	// Each body is something VLC would follow if it reached the player: a plain
+	// M3U, an M3U whose bytes 4-8 spell a box type, and a QuickTime reference
+	// movie. All must be refused at upload.
+	for _, c := range []struct {
+		name string
+		body []byte
+	}{
+		{"m3u", []byte("#EXTM3U\nhttp://127.0.0.1/\n")},
+		{"m3u ftyp polyglot", []byte("#abcftyp\nhttp://127.0.0.1/\n")},
+		{"quicktime reference movie", referenceMovie()},
+	} {
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		part, err := form.CreateFormFile("media", "a.mp4")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := part.Write(c.body); err != nil {
+			t.Fatal(err)
+		}
+		form.Close()
+		resp, err := k.do(http.MethodPost, k.screens[0].url("/upload"), form.FormDataContentType(), &body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: got %s, want 400", c.name, resp.Status)
+		}
 	}
 	k.staysSettled()
+}
+
+// box builds an ISO-BMFF box with the given type and body.
+func box(typ string, body []byte) []byte {
+	b := make([]byte, 8+len(body))
+	binary.BigEndian.PutUint32(b[:4], uint32(8+len(body)))
+	copy(b[4:8], typ)
+	copy(b[8:], body)
+	return b
+}
+
+// referenceMovie builds a minimal QuickTime reference movie: a moov carrying an
+// rmra/rmda/rdrf reference to an external URL.
+func referenceMovie() []byte {
+	rdrf := box("rdrf", append([]byte{0, 0, 0, 0, 'u', 'r', 'l', ' '}, []byte("http://127.0.0.1:18931/ref1.mov\x00")...))
+	moov := box("moov", append(box("mvhd", make([]byte, 100)), box("rmra", box("rmda", rdrf))...))
+	return append(box("ftyp", []byte("qt  \x00\x00\x00\x00qt  ")), moov...)
 }
 
 func TestUploadToDisabledScreen(t *testing.T) {
