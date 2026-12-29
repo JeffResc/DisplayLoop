@@ -30,9 +30,9 @@
       <input type="hidden" name="width" value="{{.Width}}">
       <input type="hidden" name="height" value="{{.Height}}">
       <div>
-        <label class="block text-xs text-gray-400 mb-1">Screen name</label>
-        <input type="text" name="name" placeholder="e.g. Lobby Display" required
-               class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-indigo-500">
+        <label for="name-{{.Name}}" class="block text-xs text-gray-400 mb-1">Screen name</label>
+        <input type="text" id="name-{{.Name}}" name="name" placeholder="e.g. Lobby Display" required
+               class="w-full bg-gray-900 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-400 focus:outline-none focus:border-indigo-500">
       </div>
       <button type="submit"
               class="w-full bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium py-2 rounded-lg transition-colors">
