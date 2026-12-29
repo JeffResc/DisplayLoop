@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.6](https://github.com/JeffResc/DisplayLoop/compare/v1.0.5...v1.0.6) (2026-12-29)
+
+
+### Bug Fixes
+
+* harden VNC, uploads and hostname checks ([7fb691a](https://github.com/JeffResc/DisplayLoop/commit/7fb691abcd7ec9c5beb88c56dee26e59938b60b6))
+* keep x11vnc on loopback, check origins before starting it, validate off-hours uploads and reject unknown hostnames ([4d6d450](https://github.com/JeffResc/DisplayLoop/commit/4d6d450c30cf256cde8d54c9a4971485a6939288))
+* refuse the VNC preview proxy a loopback port it does not own ([0b25465](https://github.com/JeffResc/DisplayLoop/commit/0b254652c0ca708f0f9e0a2e43dfa120ca6ca78a))
+* refuse the VNC preview proxy a loopback port it does not own ([665f2e0](https://github.com/JeffResc/DisplayLoop/commit/665f2e0111b69607e8888a2f6201298a21ebdcdc))
+* reject video uploads that are playlists or movie references ([8c718ef](https://github.com/JeffResc/DisplayLoop/commit/8c718ef88b173ee45d0bf93a12f82f22e1477d56))
+* reject video uploads that are playlists or movie references ([1f945e8](https://github.com/JeffResc/DisplayLoop/commit/1f945e86641921b2aaf2f9a65fedddcfd52ed336))
+* reject video uploads without a video signature and keep off-hours files out of VLC ([ba17e6f](https://github.com/JeffResc/DisplayLoop/commit/ba17e6f749a5aa5b7bddbcbeb9f22b01f899fe27))
+* reject video uploads without a video signature and keep off-hours files out of VLC ([bfc6e57](https://github.com/JeffResc/DisplayLoop/commit/bfc6e574033987584fdd27d9c815734f049b1728))
+
 ## [1.0.5](https://github.com/JeffResc/DisplayLoop/compare/v1.0.4...v1.0.5) (2026-12-29)
 
 
