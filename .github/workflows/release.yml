@@ -36,11 +36,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Asset generation runs npm code, so keep the token out of .git.
+          persist-credentials: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.5"
+
+      - name: Generate front-end assets
+        run: go generate ./assets
 
       - name: Build
         env:

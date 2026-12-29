@@ -25,19 +25,16 @@ A digital signage management system for controlling multiple screens with schedu
 ## Building
 
 ```bash
+go generate ./assets
 go build -o displayloop ./cmd/displayloop
 ```
+
+`go generate` downloads htmx and noVNC, verifies their checksums, and generates the CSS from the Tailwind classes in the templates. It requires Node.js and network access. Run it again when you change classes or asset versions.
 
 To inject version information:
 
 ```bash
 go build -ldflags "-X main.version=1.0.0 -X main.commit=$(git rev-parse --short HEAD)" -o displayloop ./cmd/displayloop
-```
-
-The CSS is generated from the Tailwind classes in the templates. If you change classes, regenerate it (requires Node.js):
-
-```bash
-go generate ./assets
 ```
 
 ## Configuration
