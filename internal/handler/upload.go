@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,9 @@ import (
 	"github.com/JeffResc/DisplayLoop/internal/db"
 )
 
+// maxUploadBytes is the largest media upload request accepted.
+const maxUploadBytes = 500 << 20
+
 // HandleUpload processes a new media file upload for a screen.
 func (a *App) HandleUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -25,7 +29,14 @@ func (a *App) HandleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := r.ParseMultipartForm(500 << 20); err != nil { // 500 MB max
+	r.Body = http.MaxBytesReader(w, r.Body, maxUploadBytes)
+	// Parts beyond 32 MB are buffered on disk instead of in memory.
+	if err := r.ParseMultipartForm(32 << 20); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			a.respondError(w, http.StatusRequestEntityTooLarge, "upload exceeds the 500 MB limit")
+			return
+		}
 		a.respondError(w, http.StatusBadRequest, "failed to parse upload")
 		return
 	}

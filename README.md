@@ -73,6 +73,8 @@ The web interface is available at `http://localhost:8080` by default.
 - **Video**: mp4, mkv, avi, mov, wmv, flv, webm, m4v
 - **Image**: jpg, png, gif, bmp, webp
 
+Uploads are limited to 500 MB. A proxy in front of DisplayLoop can set a lower limit: Cloudflare limits requests to 100 MB on the Free and Pro plans and 200 MB on the Business plan.
+
 ### VNC Access
 
 Each screen gets a dedicated VNC port calculated as the configured base port (default `5900`) plus the screen ID. VNC sessions can also be accessed directly through the web UI.
