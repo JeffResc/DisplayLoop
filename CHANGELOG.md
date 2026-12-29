@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.0.5](https://github.com/JeffResc/DisplayLoop/compare/v1.0.4...v1.0.5) (2026-12-29)
+
+
+### Bug Fixes
+
+* **display:** restore saved screen positions before starting players ([66e47c3](https://github.com/JeffResc/DisplayLoop/commit/66e47c3bceee814618ab10f6034aade655557ab3))
+* **display:** restore saved screen positions before starting players ([6ef97b5](https://github.com/JeffResc/DisplayLoop/commit/6ef97b57ea206a1a96536359e20b63e85450efe5))
+* **display:** turn on displays at the refresh rate of the others ([fd19846](https://github.com/JeffResc/DisplayLoop/commit/fd198463143cac37489385607cd5234bdf9c0f85))
+* **display:** turn on displays at the refresh rate of the others ([d313560](https://github.com/JeffResc/DisplayLoop/commit/d313560b38845cf004523cb97fcc14f2a09b20c5))
+* hide the mouse pointer and make the live preview view-only ([fd5a440](https://github.com/JeffResc/DisplayLoop/commit/fd5a4409e304caa1b77ee6cf7add96c3de86ee29))
+* hide the mouse pointer over images and make the live preview view-only ([933c390](https://github.com/JeffResc/DisplayLoop/commit/933c390a1fb0499eb002349b0c32366e9801c9e1))
+* recover from display changes, hangs and crashes ([ce69432](https://github.com/JeffResc/DisplayLoop/commit/ce694327125ec09e205c13777192d2aa63dfa8dc))
+* recover from display changes, hangs and crashes, and add chaos tests ([595871c](https://github.com/JeffResc/DisplayLoop/commit/595871cf7c5d95938aa6d92f29ad8f38d472dd79))
+* **server:** send X-Frame-Options and X-Content-Type-Options ([2203e28](https://github.com/JeffResc/DisplayLoop/commit/2203e2802202ef685af8e292744c4ec5072b3a80))
+* **server:** send X-Frame-Options and X-Content-Type-Options on every response ([0c71b53](https://github.com/JeffResc/DisplayLoop/commit/0c71b5360e00b5abd40f0ed30e8f57fe34f8c2db))
+* **status:** encode an empty screen list as [] ([24f1501](https://github.com/JeffResc/DisplayLoop/commit/24f1501cd816c2d1a5ffaacd26a2a3bbecf6eebc))
+* **status:** encode an empty screen list as [] so the dashboard script does not throw ([b27e3f6](https://github.com/JeffResc/DisplayLoop/commit/b27e3f60fdcfd8c4509a51531ca713808e8b1167))
+* **ui:** ask for confirmation before applying settings to all screens ([3840b6a](https://github.com/JeffResc/DisplayLoop/commit/3840b6a383009b83f1117bcf6f0a279d76311989))
+* **ui:** ask for confirmation before applying settings to all screens ([29e1cf4](https://github.com/JeffResc/DisplayLoop/commit/29e1cf488943127bd507e0b7c86845530bc10523))
+* **ui:** make forms, dialogs and text accessible ([c1e85ec](https://github.com/JeffResc/DisplayLoop/commit/c1e85ec27f7484a6b3c5be2261aea99cdd0ef1ee))
+* **ui:** make forms, dialogs and text accessible by keyboard, screen reader and contrast ([1313bbe](https://github.com/JeffResc/DisplayLoop/commit/1313bbedccf54c1d939f65524affff59d40be68f))
+* **ui:** serve CSS and JavaScript from the binary ([0c4744b](https://github.com/JeffResc/DisplayLoop/commit/0c4744bacacb9c09c9b226bc4a243d221f971ebf))
+* **ui:** serve CSS and JavaScript from the binary instead of third-party CDNs ([ff4a652](https://github.com/JeffResc/DisplayLoop/commit/ff4a652d75ca6f00fec1092cbc7378b12bd90c83))
+* **upload:** enforce the 500 MB upload limit ([b393608](https://github.com/JeffResc/DisplayLoop/commit/b393608814b048e1877a7189118a75f0c1314bac))
+* **upload:** enforce the 500 MB upload limit and buffer large uploads on disk ([ae520fa](https://github.com/JeffResc/DisplayLoop/commit/ae520fa17ccd6692bf8b4fca5f13f66722d08e2b))
+
+
+### Miscellaneous
+
+* merge main into fix/display-robustness ([b03791d](https://github.com/JeffResc/DisplayLoop/commit/b03791d278c6a6de67a474dec6aef522b1c5cf6e))
+
 ## [1.0.4](https://github.com/JeffResc/DisplayLoop/compare/v1.0.3...v1.0.4) (2026-12-20)
 
 
