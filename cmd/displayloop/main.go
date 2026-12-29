@@ -137,6 +137,9 @@ func main() {
 	r.Get("/api/status", app.HandleStatusJSON)
 	r.Get("/api/status/stream", app.HandleStatusStream)
 
+	// Embedded CSS and JavaScript
+	r.Get("/static/*", http.FileServerFS(assets.Static).ServeHTTP)
+
 	// Uploaded media (for image thumbnails)
 	r.Get("/media/{id}/{filename}", app.HandleMediaServe)
 
