@@ -129,8 +129,7 @@ func (a *App) HandleScreenUpdateHours(w http.ResponseWriter, r *http.Request) {
 func (a *App) HandleScreenUpdateOffHours(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := screenIDFromURL(r)
-	if err := r.ParseMultipartForm(32 << 20); err != nil {
-		a.respondError(w, http.StatusBadRequest, "invalid form")
+	if !a.parseUpload(w, r) {
 		return
 	}
 
@@ -152,6 +151,11 @@ func (a *App) HandleScreenUpdateOffHours(w http.ResponseWriter, r *http.Request)
 		file, header, err := r.FormFile("off_hours_image")
 		if err == nil {
 			defer file.Close()
+			// Players are chosen by extension, so any other type could reach VLC.
+			if mediaType, err := detectMediaType(header.Filename); err != nil || mediaType != "image" {
+				a.respondError(w, http.StatusBadRequest, "off-hours content must be an image")
+				return
+			}
 			savedPath, err := saveOffHoursImage(a.UploadsDir, id, header.Filename, file)
 			if err != nil {
 				a.respondError(w, http.StatusInternalServerError, "failed to save image")
