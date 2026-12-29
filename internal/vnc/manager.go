@@ -145,6 +145,7 @@ func startX11VNC(screen db.Screen, port int) (*vncProc, error) {
 		"-listen", "127.0.0.1",
 		"-rfbport", fmt.Sprintf("%d", port),
 		"-clip", clip,
+		"-viewonly", // or viewers would move the pointer and click on the TVs
 		"-forever",
 		"-nossl",
 		"-quiet",

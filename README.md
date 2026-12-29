@@ -74,7 +74,7 @@ Uploads are limited to 500 MB. A proxy in front of DisplayLoop can set a lower l
 
 ### VNC Access
 
-Each screen gets a dedicated VNC port calculated as the configured base port (default `5900`) plus the screen ID. VNC sessions can also be accessed directly through the web UI.
+Each screen gets a dedicated VNC port calculated as the configured base port (default `5900`) plus the screen ID. VNC sessions can also be accessed directly through the web UI. Sessions are view-only.
 
 ## API
 

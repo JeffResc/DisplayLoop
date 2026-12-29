@@ -391,6 +391,7 @@ func buildFehCommand(screen db.Screen, filePath string) *exec.Cmd {
 		"--zoom", "fill",
 		"--no-fehbg",
 		"--borderless",
+		"--hide-pointer",
 		"--geometry", fmt.Sprintf("%dx%d+%d+%d", screen.Width, screen.Height, screen.X, screen.Y),
 		filePath,
 	}
