@@ -315,7 +315,9 @@ func (m *Manager) healthCheck() {
 		case <-e.done:
 			// VLC exited unexpectedly; restart it.
 			log.Printf("VLC for screen %d exited unexpectedly, restarting", screenID)
-			cmd, done, err := m.startVLC(e.screen, e.filePath, isImageFile(e.filePath))
+			// Off-hours content is always an image, but files saved by old versions
+			// can have any extension and must not reach VLC.
+			cmd, done, err := m.startVLC(e.screen, e.filePath, e.isOffHours || isImageFile(e.filePath))
 			if err != nil {
 				log.Printf("restart VLC screen %d: %v", screenID, err)
 				e.status = StatusError // retried by the next check

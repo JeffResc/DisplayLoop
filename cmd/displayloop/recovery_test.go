@@ -289,6 +289,29 @@ func TestOffHoursRejectsNonImages(t *testing.T) {
 	}
 }
 
+func TestUploadRejectsPlaylistNamedAsVideo(t *testing.T) {
+	t.Parallel()
+	k := newKiosk(t)
+	k.start()
+	k.settle()
+	var body strings.Builder
+	form := multipart.NewWriter(&body)
+	part, err := form.CreateFormFile("media", "a.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprint(part, "#EXTM3U\nhttp://127.0.0.1/\n")
+	form.Close()
+	resp, err := k.do(http.MethodPost, k.screens[0].url("/upload"), form.FormDataContentType(), strings.NewReader(body.String()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("got %s", resp.Status)
+	}
+	k.staysSettled()
+}
+
 func TestUploadToDisabledScreen(t *testing.T) {
 	t.Parallel()
 	k := newKiosk(t)
