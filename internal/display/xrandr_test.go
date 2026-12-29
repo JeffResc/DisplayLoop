@@ -19,7 +19,7 @@ DP-4 connected 3840x2160+0+0 (normal left inverted right x axis y axis) 1210mm x
    1920x1080     60.00
 DP-5 connected (normal left inverted right x axis y axis)
    4096x2160     60.00 +
-   3840x2160     30.00
+   3840x2160     59.97    30.00
 `
 	at := func(x int) Placement { return Placement{X: x, Width: 3840, Height: 2160} }
 	tests := []struct {
@@ -37,9 +37,9 @@ DP-5 connected (normal left inverted right x axis y axis)
 			placements: map[string]Placement{"DP-1": at(0)},
 		},
 		{
-			name:       "turns on a display in its saved size",
+			name:       "turns on a display in its saved size at the rate of the others",
 			placements: map[string]Placement{"DP-2": at(3840), "DP-5": at(15360)},
-			want:       []string{"--output DP-2 --pos 3840x0", "--output DP-5 --mode 3840x2160 --pos 15360x0"},
+			want:       []string{"--output DP-2 --pos 3840x0", "--output DP-5 --mode 3840x2160 --rate 30.00 --pos 15360x0"},
 		},
 		{
 			name:       "turns on a display that lacks its saved size",

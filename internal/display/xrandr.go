@@ -129,9 +129,13 @@ func arrangeCommands(displays []Display, placements map[string]Placement) [][]st
 		pos := []string{"--pos", fmt.Sprintf("%dx%d", p.X, p.Y)}
 		size := fmt.Sprintf("%dx%d", p.Width, p.Height)
 		hasSize := slices.ContainsFunc(d.Modes, func(m Mode) bool { return m.Name == size })
+		mode := []string{"--output", d.Name, "--mode", size}
+		if rate := provenRate(displays, d, size); rate > 0 {
+			mode = append(mode, "--rate", strconv.FormatFloat(rate, 'f', 2, 64))
+		}
 		switch {
 		case hasSize && (!d.Active || d.Width != p.Width || d.Height != p.Height):
-			commands = append(commands, append([]string{"--output", d.Name, "--mode", size}, pos...))
+			commands = append(commands, append(mode, pos...))
 		case !d.Active:
 			commands = append(commands, append([]string{"--output", d.Name, "--auto"}, pos...))
 		case d.X != p.X || d.Y != p.Y:
@@ -142,6 +146,23 @@ func arrangeCommands(displays []Display, placements map[string]Placement) [][]st
 		commands = append([][]string{moves}, commands...)
 	}
 	return commands
+}
+
+// provenRate returns a refresh rate that another display already uses at the
+// given size and that d has too, or 0. Without a rate, xrandr picks the first
+// one listed, which can be more than the cable or adapter can carry.
+func provenRate(displays []Display, d Display, size string) float64 {
+	for _, other := range displays {
+		if other.Name == d.Name || fmt.Sprintf("%dx%d", other.Width, other.Height) != size {
+			continue
+		}
+		for _, m := range d.Modes {
+			if m.Name == size && slices.ContainsFunc(m.Rates, func(r ModeRate) bool { return r.Rate == other.CurrentRate }) {
+				return other.CurrentRate
+			}
+		}
+	}
+	return 0
 }
 
 // connected line: "HDMI-1 connected 1920x1080+0+0 ..." or "... connected primary 1920x1080+0+0 ..."
