@@ -23,8 +23,7 @@ func (a *App) HandleUpload(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := screenIDFromURL(r)
 
-	screen, err := db.GetScreen(ctx, a.DB, id)
-	if err != nil {
+	if _, err := db.GetScreen(ctx, a.DB, id); err != nil {
 		a.respondError(w, http.StatusNotFound, "screen not found")
 		return
 	}
@@ -106,8 +105,7 @@ func (a *App) HandleUpload(w http.ResponseWriter, r *http.Request) {
 	_ = db.InsertAuditLog(ctx, a.DB, id, "content_uploaded", &mid, prevMediaID, header.Filename)
 
 	// Trigger playback immediately.
-	isImage := mediaType == "image"
-	_ = a.Players.Play(*screen, destPath, isImage)
+	a.Scheduler.Evaluate(ctx)
 
 	a.redirect(w, r, "/screens/"+itoa(id))
 }

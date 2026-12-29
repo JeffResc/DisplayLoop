@@ -2,11 +2,9 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"flag"
 	"fmt"
 	"html/template"
-	"image"
 	"io/fs"
 	"log"
 	"net/http"
@@ -22,7 +20,6 @@ import (
 	"github.com/JeffResc/DisplayLoop/assets"
 	"github.com/JeffResc/DisplayLoop/internal/config"
 	"github.com/JeffResc/DisplayLoop/internal/db"
-	"github.com/JeffResc/DisplayLoop/internal/display"
 	"github.com/JeffResc/DisplayLoop/internal/handler"
 	"github.com/JeffResc/DisplayLoop/internal/monitor"
 	"github.com/JeffResc/DisplayLoop/internal/player"
@@ -77,12 +74,14 @@ func main() {
 
 	players := player.New(blackPNGPath, *noVLC)
 	sched := scheduler.New(database, players, cfg.Server.UploadsDir)
+	mon := monitor.New(database, players, sched)
 	vncMgr := vnc.New(cfg.Server.VncBasePort)
 
 	app := &handler.App{
 		DB:            database,
 		Players:       players,
 		Scheduler:     sched,
+		Monitor:       mon,
 		VNC:           vncMgr,
 		UploadsDir:    cfg.Server.UploadsDir,
 		TemplateFS:    templateFS,
@@ -93,19 +92,16 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	// Windows are placed at absolute desktop offsets, so the displays must be in
-	// their saved positions before the scheduler starts any players.
+	// Without players, leave the developer's own displays alone.
 	if !*noVLC {
-		if err := restoreDisplayPositions(ctx, database); err != nil {
-			log.Printf("restore display positions: %v", err)
-		}
+		mon.Check(ctx)
+		go mon.Run(ctx)
 	}
 
 	players.StartHealthCheck(ctx)
 	vncMgr.StartHealthCheck(ctx)
 	go sched.Run(ctx)
 	go scrubber.New(database, cfg.Server.UploadsDir, cfg.Retention.AuditDays, cfg.Retention.ScrubDays).Run(ctx)
-	go monitor.New(database, players, sched).Run(ctx)
 	app.StartBroadcaster(ctx)
 
 	r := chi.NewRouter()
@@ -172,21 +168,6 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
-}
-
-// restoreDisplayPositions moves each connected display to the position saved
-// for its screen. The X server picks its own layout at startup and may mirror
-// every display.
-func restoreDisplayPositions(ctx context.Context, database *sql.DB) error {
-	screens, err := db.ListScreens(ctx, database)
-	if err != nil {
-		return fmt.Errorf("list screens: %w", err)
-	}
-	positions := make(map[string]image.Point, len(screens))
-	for _, s := range screens {
-		positions[s.DisplayName] = image.Pt(s.X, s.Y)
-	}
-	return display.ApplyPositions(ctx, positions)
 }
 
 // buildTemplateAssets returns the template filesystem and shared func map.

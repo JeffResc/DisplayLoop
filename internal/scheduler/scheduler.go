@@ -8,6 +8,7 @@ import (
 	"log"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/JeffResc/DisplayLoop/internal/db"
@@ -62,8 +63,8 @@ func IsWithinHours(ws WeekSchedule, now time.Time) bool {
 		return false
 	}
 	start := time.Date(now.Year(), now.Month(), now.Day(), startH, startM, 0, 0, now.Location())
-	end := time.Date(now.Year(), now.Month(), now.Day(), endH, endM, 59, 0, now.Location())
-	return !now.Before(start) && !now.After(end)
+	end := time.Date(now.Year(), now.Month(), now.Day(), endH, endM+1, 0, 0, now.Location())
+	return !now.Before(start) && now.Before(end)
 }
 
 func parseHM(s string) (int, int, error) {
@@ -74,6 +75,7 @@ func parseHM(s string) (int, int, error) {
 
 // Scheduler evaluates operating hours for all screens every minute.
 type Scheduler struct {
+	mu         sync.Mutex // keeps a run from acting on screens that changed since it read them
 	database   *sql.DB
 	players    *player.Manager
 	uploadsDir string
@@ -98,8 +100,18 @@ func (s *Scheduler) Run(ctx context.Context) {
 	}
 }
 
+// StopScreen stops the player of a screen that was deleted from the database.
+func (s *Scheduler) StopScreen(id int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.players.Stop(id)
+}
+
 // Evaluate checks all screens and updates VLC state as needed.
 func (s *Scheduler) Evaluate(ctx context.Context) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	screens, err := db.ListScreens(ctx, s.database)
 	if err != nil {
 		log.Printf("scheduler: list screens: %v", err)
@@ -125,30 +137,19 @@ func (s *Scheduler) evaluateScreen(ctx context.Context, screen db.Screen, now ti
 		return fmt.Errorf("parse hours: %w", err)
 	}
 
-	withinHours := IsWithinHours(ws, now)
-
-	if withinHours {
-		// Should be playing content.
-		if s.players.IsOffHours(screen.ID) || !s.players.IsRunning(screen.ID) {
-			// Need to start or switch to content.
-			currentMedia, err := db.GetCurrentMedia(ctx, s.database, screen.ID)
-			if err != nil {
-				return fmt.Errorf("get current media: %w", err)
-			}
-			if currentMedia == nil || currentMedia.Scrubbed {
-				// No content assigned — stop anything that's running.
-				s.players.Stop(screen.ID)
-				return nil
-			}
-			filePath := filepath.Join(s.uploadsDir, fmt.Sprintf("%d", screen.ID), "content", currentMedia.Filename)
-			isImage := currentMedia.MediaType == "image"
-			return s.players.Play(screen, filePath, isImage)
-		}
-	} else {
-		// Outside operating hours — switch to off-hours mode.
-		if !s.players.IsOffHours(screen.ID) {
-			return s.players.PlayOffHours(screen)
-		}
+	if !IsWithinHours(ws, now) {
+		return s.players.PlayOffHours(screen)
 	}
-	return nil
+
+	currentMedia, err := db.GetCurrentMedia(ctx, s.database, screen.ID)
+	if err != nil {
+		return fmt.Errorf("get current media: %w", err)
+	}
+	if currentMedia == nil || currentMedia.Scrubbed {
+		// No content assigned — stop anything that's running.
+		s.players.Stop(screen.ID)
+		return nil
+	}
+	filePath := filepath.Join(s.uploadsDir, fmt.Sprintf("%d", screen.ID), "content", currentMedia.Filename)
+	return s.players.Play(screen, filePath, currentMedia.MediaType == "image")
 }

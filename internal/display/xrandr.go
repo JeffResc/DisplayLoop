@@ -2,12 +2,14 @@ package display
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"image"
 	"os/exec"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ModeRate represents one refresh rate within a display mode.
@@ -27,6 +29,7 @@ type Mode struct {
 // Display represents a physical connected display detected via xrandr.
 type Display struct {
 	Name          string
+	Active        bool // turned on; the geometry is zero if not
 	X, Y          int
 	Width, Height int
 	CurrentRate   float64 // active refresh rate (0 if unknown)
@@ -38,27 +41,40 @@ func (d Display) String() string {
 	return fmt.Sprintf("%s %dx%d+%d+%d", d.Name, d.Width, d.Height, d.X, d.Y)
 }
 
-// Detect runs xrandr and returns all connected displays with their geometry and modes.
-func Detect(ctx context.Context) ([]Display, error) {
-	out, err := exec.CommandContext(ctx, "xrandr", "--query").Output()
+// commandTimeout bounds every xrandr call, because a stuck X server or driver
+// can block it forever.
+const commandTimeout = 5 * time.Second
+
+func xrandr(ctx context.Context, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "xrandr", args...)
+	cmd.WaitDelay = time.Second
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		return nil, fmt.Errorf("xrandr: %w", err)
+		return "", fmt.Errorf("xrandr %v: %w\n%s", args, errors.Join(err, ctx.Err()), stderr.String())
 	}
-	return parse(string(out)), nil
+	return string(out), nil
 }
 
-// ConnectedNames returns the set of currently-connected port names (e.g. "HDMI-1", "DP-2").
-// This is a fast poll used by the connection monitor.
-func ConnectedNames(ctx context.Context) (map[string]struct{}, error) {
-	out, err := exec.CommandContext(ctx, "xrandr", "--query").Output()
+// Query returns all connected displays, including those that X has not turned on.
+func Query(ctx context.Context) ([]Display, error) {
+	out, err := xrandr(ctx, "--query")
 	if err != nil {
-		return nil, fmt.Errorf("xrandr: %w", err)
+		return nil, err
 	}
-	names := make(map[string]struct{})
-	for _, d := range parse(string(out)) {
-		names[d.Name] = struct{}{}
+	return parse(out), nil
+}
+
+// Detect returns all displays in use, with their geometry and modes.
+func Detect(ctx context.Context) ([]Display, error) {
+	displays, err := Query(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return names, nil
+	return slices.DeleteFunc(displays, func(d Display) bool { return !d.Active }), nil
 }
 
 // SetMode applies a resolution and refresh rate to a named output via xrandr.
@@ -68,42 +84,64 @@ func SetMode(ctx context.Context, output, modeName string, rate float64) error {
 	if rate > 0 {
 		args = append(args, "--rate", strconv.FormatFloat(rate, 'f', 2, 64))
 	}
-	if out, err := exec.CommandContext(ctx, "xrandr", args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("xrandr %v: %w\n%s", args, err, out)
-	}
-	return nil
+	_, err := xrandr(ctx, args...)
+	return err
 }
 
-// ApplyPositions moves connected displays to the given desktop positions, keyed
-// by output name. Modes are left unchanged, and xrandr is only invoked if at
-// least one display is out of place.
-func ApplyPositions(ctx context.Context, positions map[string]image.Point) error {
-	displays, err := Detect(ctx)
+// Placement is where a display belongs on the desktop.
+type Placement struct {
+	X, Y          int
+	Width, Height int
+}
+
+// Arrange puts displays in their placements, keyed by output name, and turns on
+// those that X has not turned on. It returns the displays as they are afterwards
+// and only changes displays that are out of place.
+func Arrange(ctx context.Context, displays []Display, placements map[string]Placement) ([]Display, error) {
+	commands := arrangeCommands(displays, placements)
+	if len(commands) == 0 {
+		return displays, nil
+	}
+	var errs []error
+	for _, args := range commands {
+		if _, err := xrandr(ctx, args...); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	arranged, err := Query(ctx)
 	if err != nil {
-		return err
+		return displays, errors.Join(append(errs, err)...)
 	}
-	args := positionArgs(displays, positions)
-	if len(args) == 0 {
-		return nil
-	}
-	if out, err := exec.CommandContext(ctx, "xrandr", args...).CombinedOutput(); err != nil {
-		return fmt.Errorf("xrandr %v: %w\n%s", args, err, out)
-	}
-	return nil
+	return arranged, errors.Join(errs...)
 }
 
-// positionArgs builds the xrandr arguments that move each misplaced display.
-// All moves go in one invocation so the desktop is resized to fit them together.
-func positionArgs(displays []Display, positions map[string]image.Point) []string {
-	var args []string
+// arrangeCommands returns the arguments of the xrandr calls that Arrange needs.
+// Moves share one call so the desktop is resized to fit them together. Mode
+// changes can be rejected by the hardware, so each gets its own call.
+func arrangeCommands(displays []Display, placements map[string]Placement) [][]string {
+	var moves []string
+	var commands [][]string
 	for _, d := range displays {
-		pos, ok := positions[d.Name]
-		if !ok || pos == image.Pt(d.X, d.Y) {
+		p, ok := placements[d.Name]
+		if !ok {
 			continue
 		}
-		args = append(args, "--output", d.Name, "--pos", fmt.Sprintf("%dx%d", pos.X, pos.Y))
+		pos := []string{"--pos", fmt.Sprintf("%dx%d", p.X, p.Y)}
+		size := fmt.Sprintf("%dx%d", p.Width, p.Height)
+		hasSize := slices.ContainsFunc(d.Modes, func(m Mode) bool { return m.Name == size })
+		switch {
+		case hasSize && (!d.Active || d.Width != p.Width || d.Height != p.Height):
+			commands = append(commands, append([]string{"--output", d.Name, "--mode", size}, pos...))
+		case !d.Active:
+			commands = append(commands, append([]string{"--output", d.Name, "--auto"}, pos...))
+		case d.X != p.X || d.Y != p.Y:
+			moves = append(moves, append([]string{"--output", d.Name}, pos...)...)
+		}
 	}
-	return args
+	if moves != nil {
+		commands = append([][]string{moves}, commands...)
+	}
+	return commands
 }
 
 // connected line: "HDMI-1 connected 1920x1080+0+0 ..." or "... connected primary 1920x1080+0+0 ..."
@@ -111,11 +149,14 @@ var connectedRE = regexp.MustCompile(
 	`^(\S+)\s+connected(?:\s+primary)?\s+(\d+)x(\d+)\+(\d+)\+(\d+)`,
 )
 
+// connected but not turned on: "HDMI-1 connected (normal left ..." or "... connected primary (normal left ..."
+var inactiveRE = regexp.MustCompile(`^(\S+)\s+connected(?:\s+primary)?\s+\(`)
+
 // mode line (indented): "   1920x1080     60.00*+  50.00"
 var modeLineRE = regexp.MustCompile(`^\s+(\d+x\d+i?)\s+(.+)$`)
 
-// individual rate token, optionally tagged with * (current) and/or + (preferred)
-var rateRE = regexp.MustCompile(`(\d+\.\d+)([*+]*)`)
+// individual rate token, tagged with * or a space (current), then + (preferred)
+var rateRE = regexp.MustCompile(`(\d+\.\d+)([* ]?\+?)`)
 
 func parse(output string) []Display {
 	var displays []Display
@@ -135,11 +176,14 @@ func parse(output string) []Display {
 				y, _ := strconv.Atoi(m[5])
 				current = &Display{
 					Name:   m[1],
+					Active: true,
 					Width:  w,
 					Height: h,
 					X:      x,
 					Y:      y,
 				}
+			} else if m := inactiveRE.FindStringSubmatch(line); m != nil {
+				current = &Display{Name: m[1]}
 			}
 			continue
 		}

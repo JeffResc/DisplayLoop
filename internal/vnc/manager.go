@@ -2,12 +2,14 @@ package vnc
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"os/exec"
 	"sync"
 	"time"
 
+	"github.com/JeffResc/DisplayLoop/internal/childproc"
 	"github.com/JeffResc/DisplayLoop/internal/db"
 )
 
@@ -18,6 +20,7 @@ type Manager struct {
 	mu       sync.RWMutex
 	procs    map[int]*vncProc
 	basePort int
+	closed   bool // set by StopAll; no process may start afterwards
 }
 
 type vncProc struct {
@@ -50,6 +53,9 @@ func (m *Manager) EnsureRunning(screen db.Screen) (int, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	if m.closed {
+		return 0, errors.New("x11vnc: shutting down")
+	}
 	port := m.basePort + screen.ID
 
 	if p, ok := m.procs[screen.ID]; ok {
@@ -76,10 +82,11 @@ func (m *Manager) Stop(screenID int) {
 	m.stopLocked(screenID)
 }
 
-// StopAll kills all managed x11vnc processes. Called on app shutdown.
+// StopAll kills all managed x11vnc processes for good. Called on app shutdown.
 func (m *Manager) StopAll() {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.closed = true
 	for id := range m.procs {
 		m.stopLocked(id)
 	}
@@ -142,6 +149,7 @@ func startX11VNC(screen db.Screen, port int) (*vncProc, error) {
 		"-nossl",
 		"-quiet",
 	)
+	cmd.SysProcAttr = childproc.DieWithParent()
 	if err := cmd.Start(); err != nil {
 		cancel()
 		return nil, fmt.Errorf("x11vnc: %w", err)
