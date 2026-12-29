@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"os/exec"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/JeffResc/DisplayLoop/internal/childproc"
@@ -65,6 +67,18 @@ func (m *Manager) EnsureRunning(screen db.Screen) (int, error) {
 		default:
 			return port, nil // still running
 		}
+	}
+
+	// Refuse to hand out a port we do not own. The proxy in handler/vnc.go
+	// dials this port and relays raw bytes both ways, so it must only ever
+	// reach an x11vnc we started. If anything already listens here, starting
+	// our own x11vnc would fail to bind and the proxy would relay to the
+	// foreign service instead — a loopback request-forgery primitive, since
+	// the port is basePort+screen.ID and screen IDs are caller-created. We
+	// only reach this point when no x11vnc of ours is live for the screen, so
+	// a bound port is by definition not ours.
+	if portTaken(port) {
+		return 0, fmt.Errorf("x11vnc: port %d already in use", port)
 	}
 
 	p, err := startX11VNC(screen, port)
@@ -133,6 +147,20 @@ func (m *Manager) stopLocked(screenID int) {
 	p.cancel()
 	<-p.done
 	delete(m.procs, screenID)
+}
+
+// portTaken reports whether something already listens on the loopback port.
+// Only "address already in use" counts: on a host where basePort is privileged
+// (as in tests) the bind is refused for permission, which must not be mistaken
+// for an occupied port, or x11vnc would never be allowed to start.
+func portTaken(port int) bool {
+	var lc net.ListenConfig
+	l, err := lc.Listen(context.Background(), "tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		return errors.Is(err, syscall.EADDRINUSE)
+	}
+	_ = l.Close()
+	return false
 }
 
 // startX11VNC launches x11vnc clipped to the screen's region.
