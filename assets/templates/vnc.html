@@ -4,7 +4,7 @@
 
 {{define "content"}}
 <!-- Breadcrumb -->
-<div class="flex items-center gap-2 text-sm text-gray-500 mb-4">
+<div class="flex items-center gap-2 text-sm text-gray-400 mb-4">
   <a href="/" class="hover:text-white transition-colors">Dashboard</a>
   <span>/</span>
   <a href="/screens/{{.ID}}" class="hover:text-white transition-colors">{{.Name}}</a>
@@ -15,7 +15,7 @@
 <div class="flex items-center justify-between mb-4">
   <div>
     <h1 class="text-xl font-bold text-white">{{.Name}} — Live Preview</h1>
-    <p class="text-xs text-gray-500 mt-0.5">{{.DisplayName}} &bull; {{.Width}}×{{.Height}}</p>
+    <p class="text-xs text-gray-400 mt-0.5">{{.DisplayName}} &bull; {{.Width}}×{{.Height}}</p>
   </div>
   <div class="flex items-center gap-3">
     <span id="vnc-status"
@@ -36,7 +36,7 @@
      style="aspect-ratio: {{.Width}} / {{.Height}}; max-height: calc(100vh - 14rem);">
 </div>
 
-<p class="text-xs text-gray-600 mt-3">
+<p class="text-xs text-gray-400 mt-3">
   VNC is clipped to this screen's region ({{.Width}}×{{.Height}} at +{{.X}}+{{.Y}}).
 </p>
 
