@@ -136,7 +136,8 @@ func (a *App) buildStatusPayload(ctx context.Context) (*StatusPayload, error) {
 		return nil, err
 	}
 
-	payload := &StatusPayload{}
+	// Start non-nil so that no screens encodes as [] and not null.
+	payload := &StatusPayload{Screens: []ScreenStatusJSON{}}
 	for _, s := range screens {
 		st := a.Players.GetStatus(s.ID)
 		var uptime int
