@@ -3,6 +3,7 @@ package display
 import (
 	"context"
 	"fmt"
+	"image"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -71,6 +72,38 @@ func SetMode(ctx context.Context, output, modeName string, rate float64) error {
 		return fmt.Errorf("xrandr %v: %w\n%s", args, err, out)
 	}
 	return nil
+}
+
+// ApplyPositions moves connected displays to the given desktop positions, keyed
+// by output name. Modes are left unchanged, and xrandr is only invoked if at
+// least one display is out of place.
+func ApplyPositions(ctx context.Context, positions map[string]image.Point) error {
+	displays, err := Detect(ctx)
+	if err != nil {
+		return err
+	}
+	args := positionArgs(displays, positions)
+	if len(args) == 0 {
+		return nil
+	}
+	if out, err := exec.CommandContext(ctx, "xrandr", args...).CombinedOutput(); err != nil {
+		return fmt.Errorf("xrandr %v: %w\n%s", args, err, out)
+	}
+	return nil
+}
+
+// positionArgs builds the xrandr arguments that move each misplaced display.
+// All moves go in one invocation so the desktop is resized to fit them together.
+func positionArgs(displays []Display, positions map[string]image.Point) []string {
+	var args []string
+	for _, d := range displays {
+		pos, ok := positions[d.Name]
+		if !ok || pos == image.Pt(d.X, d.Y) {
+			continue
+		}
+		args = append(args, "--output", d.Name, "--pos", fmt.Sprintf("%dx%d", pos.X, pos.Y))
+	}
+	return args
 }
 
 // connected line: "HDMI-1 connected 1920x1080+0+0 ..." or "... connected primary 1920x1080+0+0 ..."
