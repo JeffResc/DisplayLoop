@@ -114,6 +114,9 @@ func main() {
 	// Reject cross-origin state-changing requests (CSRF) using
 	// Sec-Fetch-Site, falling back to Origin vs Host.
 	r.Use(http.NewCrossOriginProtection().Handler)
+	// The UI is never framed, so refuse framing to block clickjacking.
+	r.Use(middleware.SetHeader("X-Frame-Options", "DENY"))
+	r.Use(middleware.SetHeader("X-Content-Type-Options", "nosniff"))
 
 	// Pages
 	r.Get("/", app.HandleDashboard)
