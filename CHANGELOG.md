@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.0.4](https://github.com/JeffResc/DisplayLoop/compare/v1.0.3...v1.0.4) (2026-12-20)
+
+
+### Bug Fixes
+
+* **deps:** update dependency golangci/golangci-lint to v2.16.0 ([#54](https://github.com/JeffResc/DisplayLoop/issues/54)) ([6072035](https://github.com/JeffResc/DisplayLoop/commit/6072035515d9026e2b809721ebe2e3c7eeb8a20d))
+* **deps:** update go module directive to v1.27.5 ([#53](https://github.com/JeffResc/DisplayLoop/issues/53)) ([f7b1bab](https://github.com/JeffResc/DisplayLoop/commit/f7b1bab5ad3c99ed38d8ce03ffdcf62d6e671478))
+* **deps:** update golangci/golangci-lint-action action to v10 ([ea73486](https://github.com/JeffResc/DisplayLoop/commit/ea734867f07e72779fb94d92c8182868c2e0e3f1))
+* **deps:** update golangci/golangci-lint-action action to v10 ([5b58f0f](https://github.com/JeffResc/DisplayLoop/commit/5b58f0f53b12ee01744baa90d53a3e8321cd25f7))
+* **deps:** update module modernc.org/sqlite to v1.64.0 ([#52](https://github.com/JeffResc/DisplayLoop/issues/52)) ([c887e60](https://github.com/JeffResc/DisplayLoop/commit/c887e60f0e1e6f30aa6782655aa1ecf147870d5b))
+
+
+### Miscellaneous
+
+* **renovate:** automerge non-major updates once CI passes ([49e3b3d](https://github.com/JeffResc/DisplayLoop/commit/49e3b3df5e2393063f331e6f7dc0483b98f6ac5e))
+* **renovate:** automerge non-major updates once CI passes ([2720cf9](https://github.com/JeffResc/DisplayLoop/commit/2720cf9ca4da7a6cb267907fca07b4cf2347a48b))
+* **renovate:** copy the automerge rules in instead of extending nix-common ([f71c00e](https://github.com/JeffResc/DisplayLoop/commit/f71c00e3b5fdeaba4046c85ab6f3960f3e4c6aa4))
+* **renovate:** copy the automerge rules in instead of extending nix-common ([27dc57a](https://github.com/JeffResc/DisplayLoop/commit/27dc57a3b22f6ea06d310cc951d161d7e4328d1f))
+
 ## [1.0.3](https://github.com/JeffResc/DisplayLoop/compare/v1.0.2...v1.0.3) (2026-11-13)
 
 
