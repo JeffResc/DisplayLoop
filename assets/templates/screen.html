@@ -173,8 +173,9 @@
           </button>
         </div>
       </form>
-      <form method="POST" action="/screens/{{.Screen.ID}}/offhours/apply-all" class="mt-2">
-        <button type="submit" class="text-sm text-gray-500 hover:text-gray-300 transition-colors">
+      <form method="POST" action="/screens/{{.Screen.ID}}/offhours/apply-all" class="mt-2"
+            onsubmit="return confirm('Replace the off-hours mode of every other screen with the saved settings of this screen? Unsaved changes are not included. You cannot undo this.')">
+        <button type="submit" class="text-sm text-gray-400 hover:text-gray-300 transition-colors">
           Apply to all screens
         </button>
       </form>
@@ -210,8 +211,9 @@
           </button>
         </div>
       </form>
-      <form method="POST" action="/screens/{{.Screen.ID}}/hours/apply-all" class="mt-2">
-        <button type="submit" class="text-sm text-gray-500 hover:text-gray-300 transition-colors">
+      <form method="POST" action="/screens/{{.Screen.ID}}/hours/apply-all" class="mt-2"
+            onsubmit="return confirm('Replace the operating hours of every other screen with the saved settings of this screen? Unsaved changes are not included. You cannot undo this.')">
+        <button type="submit" class="text-sm text-gray-400 hover:text-gray-300 transition-colors">
           Apply to all screens
         </button>
       </form>
