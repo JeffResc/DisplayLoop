@@ -20,29 +20,14 @@ jobs:
         with:
           go-version: "1.27.5"
 
+      - name: Generate front-end assets
+        run: go generate ./assets
+
       - name: golangci-lint
         uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16.0
           args: --timeout=5m
-
-  assets:
-    name: Generated CSS is current
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: "1.27.5"
-
-      - name: Regenerate CSS
-        run: go generate ./assets
-
-      - name: Check for differences
-        run: git diff --exit-code
 
   test:
     name: Test
@@ -55,6 +40,9 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.5"
+
+      - name: Generate front-end assets
+        run: go generate ./assets
 
       - name: Test
         run: go test -race ./...
@@ -70,6 +58,9 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: "1.27.5"
+
+      - name: Generate front-end assets
+        run: go generate ./assets
 
       - name: Build
         env:

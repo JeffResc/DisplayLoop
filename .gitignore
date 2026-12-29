@@ -1,2 +1,6 @@
 uploads/
 displayloop.db
+# Created by go generate ./assets
+assets/static/app.css
+assets/static/htmx-*
+assets/static/novnc-*
