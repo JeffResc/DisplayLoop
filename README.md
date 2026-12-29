@@ -34,6 +34,12 @@ To inject version information:
 go build -ldflags "-X main.version=1.0.0 -X main.commit=$(git rev-parse --short HEAD)" -o displayloop ./cmd/displayloop
 ```
 
+The CSS is generated from the Tailwind classes in the templates. If you change classes, regenerate it (requires Node.js):
+
+```bash
+go generate ./assets
+```
+
 ## Configuration
 
 Create a `config.toml` file (or use the provided default):
@@ -94,5 +100,5 @@ internal/
   vnc/                x11vnc session management
 assets/
   templates/          HTML templates (Tailwind CSS + HTMX)
-  static/             Static assets
+  static/             Embedded CSS, JavaScript and images
 ```
