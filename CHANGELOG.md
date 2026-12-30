@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.0.7](https://github.com/JeffResc/DisplayLoop/compare/v1.0.6...v1.0.7) (2026-12-30)
+
+
+### Miscellaneous
+
+* **renovate:** batch non-major updates into one weekly pull request ([684a2fd](https://github.com/JeffResc/DisplayLoop/commit/684a2fd9063e7a745bb6080ff865120cd7f72e14))
+* **renovate:** batch non-major updates into one weekly pull request ([4dd9f96](https://github.com/JeffResc/DisplayLoop/commit/4dd9f96c724d85929ac95c83f1816f071aa53dc6))
+
 ## [1.0.6](https://github.com/JeffResc/DisplayLoop/compare/v1.0.5...v1.0.6) (2026-12-29)
 
 
